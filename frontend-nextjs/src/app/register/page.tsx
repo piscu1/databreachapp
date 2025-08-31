@@ -1,5 +1,5 @@
 'use client'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 
 export default function RegisterPage() {
@@ -7,11 +7,18 @@ export default function RegisterPage() {
     first_name: '',
     last_name: '',
     email: '',
-    phone: '',
+    phone_number: '',
     password: ''
   })
 
   const router = useRouter()
+
+  useEffect(() => {
+    const token = localStorage.getItem('authToken')
+    if (token) {
+      router.push('/dashboard') 
+    }
+  }, [])
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setFormData({ ...formData, [e.target.name]: e.target.value })
@@ -45,7 +52,7 @@ export default function RegisterPage() {
           <input name="first_name" placeholder="Prenume" value={formData.first_name} onChange={handleChange} required className="w-full px-4 py-2 border dark:border-gray-600 dark:text-white dark:bg-[#1e1e1e] text-gray-900 rounded" />
           <input name="last_name" placeholder="Nume" value={formData.last_name} onChange={handleChange} required className="w-full px-4 py-2 border dark:border-gray-600 dark:text-white dark:bg-[#1e1e1e] text-gray-900 rounded" />
           <input name="email" type="email" placeholder="Email" value={formData.email} onChange={handleChange} required className="w-full px-4 py-2 border dark:text-white dark:border-gray-600 dark:bg-[#1e1e1e] text-gray-900 rounded" />
-          <input name="phone" placeholder="Telefon" value={formData.phone} onChange={handleChange} required className="w-full px-4 py-2 border dark:border-gray-600 dark:text-white dark:bg-[#1e1e1e] text-gray-900 rounded" />
+          <input name="phone_number" placeholder="Telefon" value={formData.phone_number} onChange={handleChange} required className="w-full px-4 py-2 border dark:border-gray-600 dark:text-white dark:bg-[#1e1e1e] text-gray-900 rounded" />
           <input name="password" type="password" placeholder="Parolă" value={formData.password} onChange={handleChange} required className="w-full px-4 py-2 border dark:border-gray-600 dark:text-white dark:bg-[#1e1e1e] text-gray-900 rounded" />
           <button type="submit" className="w-full bg-[#cc6169] hover:bg-[#b2515b] text-white py-2 rounded">Register</button>
         </form>

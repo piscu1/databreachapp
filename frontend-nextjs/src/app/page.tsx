@@ -1,70 +1,151 @@
 'use client'
+
 import { useState } from 'react'
 
-export default function Home() {
-  const [date, setDate] = useState('')
-  const [site, setSite] = useState('')
-  const [breaches, setBreaches] = useState([])
+export default function HomePage() {
+  const [email, setEmail] = useState('')
+  const [results, setResults] = useState<any[] | null>(null)
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(false)
+  const [riskLevel, setRiskLevel] = useState<string | null>(null)
 
-  const handleSearch = async () => {
-    const res = await fetch('http://localhost:8000/api/breaches?date=' + date + '&site=' + site)
-    const data = await res.json()
-    setBreaches(data)
+  const getRiskScore = (dataClasses: string[] = []) => {
+    let score = 0
+    for (const d of dataClasses) {
+      if (
+        ['Passwords', 'Password hints', 'Credit card numbers', 'PasswordsEncrypted'].includes(d)
+      ) {
+        score += 3
+      } else if (['Email addresses', 'Usernames', 'Phone numbers'].includes(d)) {
+        score += 2
+      } else {
+        score += 1
+      }
+    }
+    return score
+  }
+
+  const classifyTotalScore = (totalScore: number) => {
+    if (totalScore >= 8) return 'Înalt'
+    if (totalScore >= 4) return 'Mediu'
+    return 'Scăzut'
+  }
+
+  const handleCheck = async () => {
+    setLoading(true)
+    setError('')
+    setResults(null)
+    setRiskLevel(null)
+
+    try {
+      const res = await fetch('http://localhost:8000/api/check-breach/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email })
+      })
+
+      if (res.status === 404) {
+        setResults([])
+        setRiskLevel('Scăzut')
+      } else if (res.ok) {
+        const data = await res.json()
+        setResults(data)
+
+        const totalScore = data.reduce((acc: number, breach: any) => {
+          return acc + getRiskScore(breach.DataClasses || [])
+        }, 0)
+
+        setRiskLevel(classifyTotalScore(totalScore))
+      } else {
+        const errText = await res.text()
+        setError(`Eroare ${res.status}: ${errText}`)
+      }
+    } catch {
+      setError('Eroare la conectare.')
+    }
+
+    setLoading(false)
   }
 
   return (
-    <main className="flex min-h-screen items-start justify-center bg-white dark:bg-[#1e1e1e] text-[#cc6169] px-6 py-10">
-      <div className="max-w-4xl mx-auto">
-        <h1 className="text-4xl font-extrabold mb-8 text-center">Dashboard Monitorizare Breșe</h1>
-        <div className="bg-white dark:bg-[#1e1e1e] shadow-md rounded-lg p-6 mb-6 transition-colors">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
-            <div>
-              <label className="block text-sm font-medium text-sm mb-1">Data</label>
-              <input
-                type="date"
-                value={date}
-                onChange={e => setDate(e.target.value)}
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#cc6169] dark:bg-[#1e1e1e] dark:text-white"
-              />
-            </div>
-            <div className="md:col-span-2">
-              <label className="block text-sm font-medium text-[#cc6169] mb-1">Domeniu sau URL</label>
-              <input
-                type="text"
-                placeholder="ex: example.com"
-                value={site}
-                onChange={e => setSite(e.target.value)}
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#cc6169] dark:bg-[#1e1e1e] dark:text-white text-gray-900"
-              />
-            </div>
-          </div>
-          <div className="mt-4 text-center">
-            <button
-              onClick={handleSearch}
-              className="bg-[#cc6169] hover:bg-[#b2515b] text-white font-semibold px-6 py-2 rounded-lg transition duration-200"
-            >
-              Caută
-            </button>
-          </div>
+    <main className="min-h-screen bg-white dark:bg-[#1e1e1e] px-4 py-10 text-[#cc6169]">
+      <div className="max-w-xl mx-auto space-y-6">
+        <h1 className="text-3xl font-bold text-center">Verifică dacă datele tale au fost compromise</h1>
+
+        <div className="flex flex-col gap-4">
+          <input
+            type="email"
+            value={email}
+            onChange={e => setEmail(e.target.value)}
+            placeholder="Introdu adresa de email"
+            className="p-3 border border-gray-300 dark:border-gray-600 rounded dark:bg-[#1e1e1e] dark:text-white"
+          />
+          <button
+            onClick={handleCheck}
+            disabled={loading || !email}
+            className="bg-[#cc6169] hover:bg-[#b2515b] text-white py-2 rounded"
+          >
+            {loading ? 'Verificare...' : 'Verifică'}
+          </button>
         </div>
 
-        <div className="space-y-4">
-          {breaches.length === 0 && (
-            <p className="text-center text-[#cc6169]">Nicio breșă afișată. Completează formularul de mai sus.</p>
-          )}
-          {breaches.map((b, i) => (
-            <div key={i} className="bg-white shadow rounded-lg p-4 border-l-4 border-[#cc6169] dark:bg-[#1e1e1e]">
-              <div className="flex justify-between items-center mb-2">
-                <div>
-                  <h2 className="text-lg font-semibold text-[#cc6169]">{b.source}</h2>
-                  <p className="text-sm text-gray-500 dark:text-gray-400">{b.date} — Severitate: <span className="font-semibold">{b.severity}</span></p>
+        {error && <p className="text-red-500">{error}</p>}
+
+        {results && (
+          <div className="mt-6 space-y-4">
+            {results.length === 0 ? (
+              <p className="text-green-600">✅ Adresa nu apare în nicio scurgere de date cunoscută.</p>
+            ) : (
+              <>
+                <p className="font-bold mb-2">Adresa a fost compromisă în:</p>
+                <ul className="space-y-4">
+                  {results.map((breach, index) => {
+                    const title = breach?.Title || breach?.Name || 'necunoscut'
+                    const domain = breach?.Domain || 'necunoscut'
+                    const breachDate = breach?.BreachDate || 'necunoscut'
+                    const pwnCount =
+                      typeof breach?.PwnCount === 'number'
+                        ? breach.PwnCount.toLocaleString()
+                        : 'necunoscut'
+                    const dataClasses = breach?.DataClasses || []
+                    const score = getRiskScore(dataClasses)
+                    const description = breach?.Description || 'Fără descriere'
+                    const logo = breach?.LogoPath
+
+                    return (
+                      <li key={index} className="border border-[#cc6169] p-4 rounded dark:bg-[#2a2a2a]">
+                        <div className="flex items-center gap-4">
+                          {logo && (
+                            <img
+                              src={logo}
+                              alt={title}
+                              className="w-12 h-12 object-contain"
+                            />
+                          )}
+                          <div>
+                            <p className="text-lg font-semibold">{title}</p>
+                            <p className="text-sm text-gray-400">{domain}</p>
+                          </div>
+                        </div>
+                        <p className="text-sm mt-2 text-gray-400">Data breșei: {breachDate}</p>
+                        <p className="text-sm mt-1 text-gray-400">Conturi afectate: {pwnCount}</p>
+                        <p className="text-sm mt-1">Tipuri de date: {dataClasses.join(', ') || 'necunoscut'}</p>
+                        <p className="text-sm mt-1">Scor risc: {score}</p>
+                        <div
+                          className="text-sm mt-2 text-gray-300"
+                          dangerouslySetInnerHTML={{ __html: description }}
+                        />
+                      </li>
+                    )
+                  })}
+                </ul>
+                <div className="mt-4 font-bold text-center">
+                  Nivel general de risc: <span className="underline">{riskLevel}</span>
                 </div>
-              </div>
-              <p className="text-sm text-gray-700 dark:text-gray-300 mb-2">{b.description}</p>
-              <p className="text-sm font-medium text-green-700 dark:text-green-400">✅ Acțiune recomandată: {b.recommendedAction}</p>
-            </div>
-          ))}
-        </div>
+              </>
+            )}
+          </div>
+        )}
       </div>
     </main>
   )

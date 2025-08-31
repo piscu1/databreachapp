@@ -1,0 +1,12 @@
+<h2>Rezultatul verificării adresei: {{ email }}</h2>
+{% if breaches %}
+  <p>Adresa a fost compromisă în următoarele breșe:</p>
+  <ul>
+    {% for breach in breaches %}
+      <li><strong>{{ breach.Title }}</strong> ({{ breach.Domain }}) - {{ breach.BreachDate }}</li>
+      <p>{{ breach.Description }}</p>
+    {% endfor %}
+  </ul>
+{% else %}
+  <p>Adresa nu a fost găsită în nicio breșă.</p>
+{% endif %}

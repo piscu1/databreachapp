@@ -1,11 +1,19 @@
 'use client'
-import { useState } from 'react'
+
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 
 export default function LoginPage() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const router = useRouter()
+
+  useEffect(() => {
+    const token = localStorage.getItem('authToken')
+    if (token) {
+      router.push('/')
+    }
+  }, [])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -16,10 +24,12 @@ export default function LoginPage() {
         body: JSON.stringify({ email, password })
       })
 
+      const data = await res.json()
+
       if (res.ok) {
-        router.push('/dashboard')
+        localStorage.setItem('authToken', data.access)
+        router.push('/')
       } else {
-        const data = await res.json()
         alert(`Eroare: ${JSON.stringify(data)}`)
       }
     } catch (err) {
@@ -55,6 +65,15 @@ export default function LoginPage() {
             Login
           </button>
         </form>
+
+        <div className="mt-4 flex justify-between text-sm">
+          <button onClick={() => router.push('/forgot-password')} className="text-[#cc6169] underline">
+            Ai uitat parola?
+          </button>
+          <button onClick={() => router.push('/register')} className="text-[#cc6169] underline">
+            N-ai cont? Înregistrează-te
+          </button>
+        </div>
       </div>
     </main>
   )

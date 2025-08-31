@@ -1,61 +1,80 @@
+
 from rest_framework import serializers
-from .models import User, MonitoredData
-from django.contrib.auth.password_validation import validate_password
-from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from django.contrib.auth import get_user_model
+from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
+from django.contrib.auth import authenticate
+from django.utils.translation import gettext_lazy as _
+from .models import MonitoredData
 
 User = get_user_model()
 
 class RegisterSerializer(serializers.ModelSerializer):
-    password = serializers.CharField(write_only=True, required=True, validators=[validate_password])
-
     class Meta:
         model = User
-        fields = ('first_name', 'last_name', 'email', 'phone_number', 'password')
+        fields = ('id', 'first_name', 'last_name', 'email', 'password', 'phone_number')
+        extra_kwargs = {'password': {'write_only': True}}
+
+    def validate_email(self, value):
+        if User.objects.filter(email=value).exists():
+            raise serializers.ValidationError("Există deja un cont cu acest email.")
+        return value
 
     def create(self, validated_data):
-        user = User(
-            username=validated_data['email'], 
+        user = User.objects.create_user(
+            username=validated_data['email'],
             email=validated_data['email'],
+            password=validated_data['password'],
             first_name=validated_data.get('first_name', ''),
             last_name=validated_data.get('last_name', ''),
-            phone_number=validated_data.get('phone_number', ''),
+            phone_number=validated_data.get('phone_number', '')
         )
-        user.set_password(validated_data['password'])
-        user.save()
         return user
 
-class MyTokenObtainPairSerializer(TokenObtainPairSerializer):
-    email = serializers.EmailField(write_only=True, required=True)
+class EmailTokenObtainPairSerializer(TokenObtainPairSerializer):
+    username_field = 'email'
 
     def validate(self, attrs):
         email = attrs.get('email')
         password = attrs.get('password')
 
-        if email is None or password is None:
-            raise serializers.ValidationError('Email and password are required')
+        if email and password:
+            user = authenticate(request=self.context.get('request'), username=email, password=password)
+            if not user:
+                raise serializers.ValidationError(_('Email sau parolă incorectă.'))
+        else:
+            raise serializers.ValidationError(_('Trebuie să furnizezi email și parolă.'))
 
-        try:
-            user = User.objects.get(email=email)
-        except User.DoesNotExist:
-            raise serializers.ValidationError('Invalid credentials')
+        refresh = self.get_token(user)
 
-        if not user.check_password(password):
-            raise serializers.ValidationError('Invalid credentials')
+        return {
+            'refresh': str(refresh),
+            'access': str(refresh.access_token),
+            'user_id': user.id,
+            'email': user.email,
+            'first_name': user.first_name,
+            'last_name': user.last_name,
+        }
 
-        data = super().validate({
-            'username': user.username,
-            'password': password,
-        })
-
-        data['email'] = user.email
-        data['first_name'] = user.first_name
-        data['last_name'] = user.last_name
-
-        return data
 
 class MonitoredDataSerializer(serializers.ModelSerializer):
     class Meta:
         model = MonitoredData
-        fields = '__all__'
-        read_only_fields = ('user',)
+        fields = ['id', 'email']
+
+        
+class MyTokenObtainPairSerializer(TokenObtainPairSerializer):
+    def validate(self, attrs):
+        data = super().validate(attrs)
+        data['first_name'] = self.user.first_name
+        data['last_name'] = self.user.last_name
+        data['email'] = self.user.email
+        data['phone_number'] = self.user.phone_number
+        return data
+    
+class ProfileSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = User
+        fields = ('first_name', 'last_name', 'email', 'phone_number')
+        extra_kwargs = {
+            'email': {'required': True},
+        }

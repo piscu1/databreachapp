@@ -17,7 +17,7 @@ export default function Navbar() {
 
     const token = localStorage.getItem('authToken')
     setIsLoggedIn(!!token)
-  }, [])
+  }, [pathname])
 
   const toggleTheme = () => {
     const newTheme = !darkMode
@@ -45,9 +45,14 @@ export default function Navbar() {
       <div className="flex items-center gap-4">
         {isLoggedIn ? (
           <>
-            <Link href="/dashboard" title="Profil" className="dark:text-[#cc6169]">
+            <Link href="/profil" title="Profil" className="dark:text-[#cc6169]">
               <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5.121 17.804A12.053 12.053 0 0112 15c2.21 0 4.256.662 5.879 1.804M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+              </svg>
+            </Link>
+            <Link href="/dashboard" title="Dashboard" className="dark:text-[#cc6169]">
+              <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 3h7v7H3V3zm0 11h7v7H3v-7zm11-11h7v7h-7V3zm0 11h7v7h-7v-7z" />
               </svg>
             </Link>
             <button onClick={handleLogout} title="Logout" className="dark:text-[#cc6169]">

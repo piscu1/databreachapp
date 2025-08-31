@@ -1,12 +1,14 @@
-
 from django.contrib.auth.models import AbstractUser
 from django.db import models
+from django.contrib.auth import get_user_model
 
 class User(AbstractUser):
     phone_number = models.CharField(max_length=20, blank=True)
 
+UserModel = get_user_model()
+
 class MonitoredData(models.Model):
-    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='monitored')
+    user = models.ForeignKey(UserModel, on_delete=models.CASCADE, related_name='monitored')
     email = models.EmailField(blank=True, null=True)
     phone_number = models.CharField(max_length=20, blank=True, null=True)
     description = models.TextField(blank=True)

@@ -13,6 +13,5 @@ class PasswordResetRequest(APIView):
         if user:
             token = default_token_generator.make_token(user)
             reset_link = f"http://localhost:3000/reset-password/{user.pk}/{token}"
-            # Într-un caz real am trimite emailul aici
             return Response({"reset_link": reset_link})
         return Response({"error": "User not found"}, status=status.HTTP_400_BAD_REQUEST)
